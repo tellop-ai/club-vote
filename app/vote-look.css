@@ -1,0 +1,572 @@
+/*
+ * The vote's own look: clear first, then modern. Layered glass panels over a
+ * calm, rich background; big bold titles and quiet secondary text; one vivid
+ * blue; floating capsule buttons; choices and result bars that feel
+ * pressed and alive. Plain CSS: `globals.css` imports it after the kit's own
+ * sheets, and nothing here asks Tailwind for anything.
+ *
+ * Every colour, corner and shadow comes from the look's names in
+ * `app/tokens.css` (AGENTS.md rule 6). This app ships its own values there (the
+ * blue-grey page, the blue, 12px corners, the soft shadow), and when Tellop
+ * changes how the app looks, this page follows:
+ * - Colours are the names, or a mix of two names (`color-mix`), or a name made
+ *   see-through. No colour is written out, and no name is redefined.
+ * - Corners are `var(--radius)` times a number, or a capsule (`999px`).
+ *   The card's corner, less its padding, is the corner of what sits inside it,
+ *   so the corners nest.
+ * - The one shadow is the look's own, `var(--shadow)`. Edges are borders.
+ * - Words keep their pairs: `--foreground` and `--muted-foreground` on the
+ *   page and the cards, `--primary-foreground` on `--primary` (the filled
+ *   buttons and the open badge). `--primary` is also the one vivid mark: the
+ *   leading bar, the picked choice's ring and edge, the badge's dot; as words
+ *   (links) it is mixed toward the words' own colour first.
+ *
+ * The app starts light, like the kit. A later visitor-pressed switch that adds
+ * `.dark` to `html` gets `tokens.css`'s own dark half, and every mix here
+ * follows it. The kit's `dark:` utilities fire with that switch too; the
+ * rules below already set what they change on this page.
+ *
+ * Legibility rules this file keeps:
+ * - Only the cards (and the one badge on the background) are blurred glass.
+ *   Everything inside a card is a solid tint: no text on glass on glass.
+ * - No `text-transform`: Turkish casing breaks under it.
+ *
+ * The rules for the page's own parts act only inside the `vote-look` class on
+ * its `<main>`. Unlayered on purpose: only a rule outside the layers wins over
+ * a kit utility.
+ */
+
+/* ---------- This look's own names, all read from the look's names ---------- */
+
+html:root {
+  --vote-glass: color-mix(in srgb, var(--card) 62%, transparent);
+  --vote-glass-edge: color-mix(in srgb, var(--card) 70%, var(--border));
+  --vote-well: var(--card);
+  --vote-well-hover: color-mix(in oklab, var(--card) 70%, var(--muted));
+  --vote-mark: var(--primary);
+  --vote-mark-soft: color-mix(in oklab, var(--primary) 14%, var(--card));
+  --vote-mark-other: color-mix(in oklab, var(--primary) 45%, var(--card));
+  /* The blue as words (links, the round remove buttons): moved toward the words' own colour, so darker on a light page and lighter on a dark one. */
+  --vote-mark-words: color-mix(in oklab, var(--primary) 68%, var(--foreground));
+  --vote-track: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --vote-gloss: color-mix(in srgb, var(--card) 34%, transparent);
+  --vote-tint-one: color-mix(in oklab, var(--primary) 20%, transparent);
+  --vote-tint-two: color-mix(in oklab, var(--chart-1) 15%, transparent);
+  --vote-tint-three: color-mix(in oklab, var(--chart-2) 12%, transparent);
+  --vote-focus: color-mix(in oklab, var(--ring) 45%, transparent);
+  --vote-refusal: color-mix(in oklab, var(--destructive) 72%, var(--foreground));
+  --vote-filled-hover: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+  --vote-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --vote-quick: 180ms;
+}
+
+html:root.dark {
+  color-scheme: dark;
+}
+
+/* ---------- The page and its background ---------- */
+
+.vote-look.starting-page {
+  max-width: calc(44rem + 2.5rem);
+  padding: 4.5rem 1.25rem 5rem;
+  font-family: var(--font-body);
+}
+
+/*
+ * The background is painted behind the page, from here, so the outermost
+ * element stays the page's own `<main>` (Tellop's health probe reads its
+ * marker). Soft lights over the page's own colour, fixed so the glass has
+ * something to blur while the page scrolls.
+ */
+.vote-look::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56rem 38rem at 8% -6%, var(--vote-tint-one), transparent 68%),
+    radial-gradient(46rem 34rem at 104% 18%, var(--vote-tint-two), transparent 70%),
+    radial-gradient(60rem 44rem at 46% 112%, var(--vote-tint-three), transparent 70%),
+    var(--background);
+}
+
+.vote-look h1 {
+  margin: 0 0 0.6rem;
+  font-size: clamp(2.5rem, 2rem + 2.4vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: var(--foreground);
+}
+
+.vote-look .tagline {
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.vote-look .vote-head h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.vote-look .vote-head .vote-lead {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.vote-look a {
+  color: var(--vote-mark-words);
+  text-decoration-thickness: 1px;
+  border-radius: calc(var(--radius) * 0.33);
+}
+
+.vote-look a:focus-visible {
+  outline: 3px solid var(--vote-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Glass cards ---------- */
+
+.vote-look [data-slot="card"] {
+  --card-spacing: 1.375rem;
+  gap: 1.125rem;
+  border: 1px solid var(--vote-glass-edge);
+  border-radius: calc(var(--radius) * 2.5);
+  background: var(--vote-glass);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: var(--shadow);
+  font-size: 1rem;
+  line-height: 1.5;
+  animation: vote-rise 420ms var(--vote-ease) both;
+}
+
+.vote-look [data-slot="card"]:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.vote-look [data-slot="card"]:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.vote-look [data-slot="card"]:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+.vote-look [data-slot="card-title"] {
+  font-size: 1.3125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.vote-look [data-slot="card-description"] {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.vote-look [data-slot="card-footer"] {
+  margin-top: 0.25rem;
+  padding: 1rem 1.375rem 1.375rem;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+/* ---------- Badges: capsules ---------- */
+
+.vote-look [data-slot="badge"] {
+  height: auto;
+  min-height: 1.625rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The one badge on the background is a small glass of its own (nothing behind it is glass). */
+.vote-look .vote-head [data-slot="badge"] {
+  border: 1px solid var(--vote-glass-edge);
+  background: var(--vote-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  color: var(--foreground);
+}
+
+.vote-look .vote-head [data-slot="badge"]::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--vote-mark);
+  outline: 3px solid var(--vote-mark-soft);
+}
+
+/* ---------- Buttons: floating capsules ---------- */
+
+.vote-look [data-slot="button"] {
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.25rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition:
+    transform var(--vote-quick) var(--vote-ease),
+    background-color var(--vote-quick) var(--vote-ease),
+    color var(--vote-quick) var(--vote-ease);
+}
+
+.vote-look [data-slot="button"]:focus-visible {
+  outline: 3px solid var(--vote-focus);
+  outline-offset: 2px;
+}
+
+.vote-look [data-slot="button"]:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* The default (filled) button: the blue with white words (the look's own pair), floating on the look's shadow. */
+.vote-look [data-slot="button"][class~="bg-primary"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow);
+}
+
+.vote-look [data-slot="button"][class~="bg-primary"]:hover:not(:disabled) {
+  background: var(--vote-filled-hover);
+  transform: translateY(-1px);
+}
+
+/* The outline and ghost buttons: a solid tint inside the glass, never a second glass. */
+.vote-look [data-slot="button"][class~="bg-background"] {
+  border: 1px solid var(--border);
+  background: var(--vote-well);
+  color: var(--foreground);
+}
+
+.vote-look [data-slot="button"][class~="bg-background"]:hover:not(:disabled) {
+  background: var(--vote-well-hover);
+  transform: translateY(-1px);
+}
+
+.vote-look [data-slot="button"][class~="hover:bg-muted"]:not([class~="bg-background"]) {
+  color: var(--vote-mark-words);
+}
+
+.vote-look [data-slot="button"][class~="hover:bg-muted"]:not([class~="bg-background"]):hover:not(:disabled) {
+  background: var(--vote-mark-soft);
+}
+
+/* An icon-only button (a choice's remove button) stays a circle. */
+.vote-look [data-slot="button"][class~="size-8"],
+.vote-look [data-slot="button"][class~="size-9"],
+.vote-look [data-slot="button"][class~="size-7"] {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+
+/*
+ * The date field's calendar button. The pop-up's trigger names itself
+ * `popover-trigger`, so the button rules above miss it: it gets the same
+ * circle and solid tint here, and its pop-up stays solid (the kit's own).
+ */
+.vote-look [data-slot="date-field"] [data-slot="popover-trigger"] {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--vote-well);
+  color: var(--foreground);
+  transition: transform var(--vote-quick) var(--vote-ease), background-color var(--vote-quick) var(--vote-ease);
+}
+
+.vote-look [data-slot="date-field"] [data-slot="popover-trigger"]:hover:not(:disabled) {
+  background: var(--vote-well-hover);
+  transform: translateY(-1px);
+}
+
+.vote-look [data-slot="date-field"] [data-slot="popover-trigger"]:focus-visible {
+  outline: 3px solid var(--vote-focus);
+  outline-offset: 2px;
+}
+
+.vote-look [data-slot="date-field"] > label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* ---------- Fields ---------- */
+
+.vote-look [data-slot="input"] {
+  height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.15);
+  background: var(--vote-well);
+  color: var(--foreground);
+  font-size: 1rem;
+  transition: border-color var(--vote-quick) var(--vote-ease);
+}
+
+.vote-look [data-slot="input"]::placeholder {
+  color: var(--muted-foreground);
+}
+
+.vote-look [data-slot="input"]:focus-visible {
+  border-color: var(--ring);
+  outline: 3px solid var(--vote-focus);
+  outline-offset: 1px;
+}
+
+.vote-look [data-slot="input"][aria-invalid="true"] {
+  border-color: var(--destructive);
+  outline: 2px solid color-mix(in oklab, var(--destructive) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.vote-look [data-slot="field-label"],
+.vote-look [data-slot="field-legend"] {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.vote-look [data-slot="field"][data-invalid="true"] [data-slot="field-label"] {
+  color: var(--vote-refusal);
+}
+
+.vote-look [data-slot="field-description"] {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+/* A refusal in words: the look's red, deepened toward the words' own colour so it reads on the glass. */
+.vote-look [data-slot="field-error"],
+.vote-look [role="alert"].text-destructive {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--vote-refusal);
+}
+
+/* ---------- The choices: tactile capsule rows ---------- */
+
+/*
+ * A choice is the owner's own words, up to 80 bytes, so each is a full-width
+ * row that wraps rather than a segment that would cut the words. The ring at
+ * the start fills with the blue and a tick when the row is picked.
+ */
+.vote-look .vote-choices {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.625rem;
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice {
+  position: relative;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0.75rem 1.25rem 0.75rem 3.375rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--vote-well);
+  color: var(--foreground);
+  box-shadow: none;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: start;
+  white-space: normal;
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice > span {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.125rem;
+  top: 50%;
+  box-sizing: border-box;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: -0.6875rem;
+  border: 2px solid var(--muted-foreground);
+  border-radius: 50%;
+  transition:
+    border-color var(--vote-quick) var(--vote-ease),
+    background-color var(--vote-quick) var(--vote-ease),
+    transform var(--vote-quick) var(--vote-ease);
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.6rem;
+  top: 50%;
+  width: 0.375rem;
+  height: 0.7rem;
+  margin-top: -0.42rem;
+  border: solid var(--primary-foreground);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--vote-quick) var(--vote-ease);
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice:hover:not(:disabled) {
+  background: var(--vote-well-hover);
+  transform: translateY(-1px);
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice[aria-pressed="true"] {
+  border: 2px solid var(--vote-mark);
+  background: var(--vote-mark-soft);
+  color: var(--foreground);
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice[aria-pressed="true"]::before {
+  border-color: var(--vote-mark);
+  background: var(--vote-mark);
+  transform: scale(1.06);
+}
+
+.vote-look .vote-choices [data-slot="button"].vote-choice[aria-pressed="true"]::after {
+  transform: rotate(45deg) scale(1);
+}
+
+/* ---------- The result bars ---------- */
+
+.vote-look .vote-question {
+  font-size: 1.1875rem;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+}
+
+.vote-look .vote-bar {
+  gap: 0.5rem;
+}
+
+.vote-look .vote-bar [data-slot="progress-label"] {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.vote-look .vote-bar [data-slot="progress-value"] {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vote-look .vote-bar [data-slot="progress-track"] {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--vote-track);
+}
+
+.vote-look .vote-bar [data-slot="progress-indicator"] {
+  border-radius: 999px;
+  background-color: var(--vote-mark-other);
+  background-image: linear-gradient(to bottom, var(--vote-gloss), transparent 70%);
+  transform-origin: left center;
+  transition: width 600ms var(--vote-ease), background-color var(--vote-quick) var(--vote-ease);
+  animation: vote-fill 900ms var(--vote-ease) both;
+}
+
+.vote-look .vote-bar[data-leading="true"] [data-slot="progress-indicator"] {
+  background-color: var(--vote-mark);
+}
+
+[dir="rtl"] .vote-look .vote-bar [data-slot="progress-indicator"] {
+  transform-origin: right center;
+}
+
+.vote-look .vote-results > li:nth-child(2) [data-slot="progress-indicator"] {
+  animation-delay: 70ms;
+}
+
+.vote-look .vote-results > li:nth-child(3) [data-slot="progress-indicator"] {
+  animation-delay: 140ms;
+}
+
+.vote-look .vote-results > li:nth-child(n + 4) [data-slot="progress-indicator"] {
+  animation-delay: 210ms;
+}
+
+.vote-look .vote-total {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes vote-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+}
+
+@keyframes vote-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-look *,
+  .vote-look *::before,
+  .vote-look *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .vote-look [data-slot="button"]:hover:not(:disabled),
+  .vote-look [data-slot="button"]:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/* ---------- A solid page when glass is not wanted or not drawn ---------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  .vote-look::before {
+    background: var(--background);
+  }
+
+  .vote-look [data-slot="card"],
+  .vote-look .vote-head [data-slot="badge"] {
+    border-color: var(--border);
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vote-look [data-slot="card"],
+  .vote-look .vote-head [data-slot="badge"] {
+    border-color: var(--border);
+    background: var(--card);
+  }
+}
+
+@media (forced-colors: active) {
+  .vote-look [data-slot="card"],
+  .vote-look .vote-choices [data-slot="button"].vote-choice {
+    border: 1px solid CanvasText;
+  }
+}
